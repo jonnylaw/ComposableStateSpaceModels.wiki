@@ -1,21 +1,19 @@
 There are six main functions which all models share in common and can be used to represent a single model in the Scala language:
 
-\begin{enumerate}
 1. A stochastic observation function: `val observation: Eta => Rand[Observation]`
 2. A deterministic, non-linear linking function: `val link: Gamma => Eta`
 3. A deterministic linear transformation function: `val f: (State, Time) => Gamma`
 4. A stochastic function to advance the state: `val stepFun: (State, TimeIncrement) => Rand[State]`
 5. A definition of the distribution of the initial state: `val x0: Rand[State]`
 6. A likelihood function: `val dataLikelihood: (Time, State, Observation) => LogLikelihood`
-\end{enumerate}
 
 The observation function is a random draw from an observation distribution, represented by a function from `Eta` to a `Rand` monad. This ensures the observation is a pure function. The `Rand` monad has an associated `draw` method which produces pseudo-random numbers. The `Rand` monad, along with many common discrete and continuous distributions are implemented in [Scala Breeze](https://github.com/scalanlp/breeze). Probabilistic programming with monads is an active area of research, [Ghahramani et al.](http://mlg.eng.cam.ac.uk/pub/pdf/SciGhaGor15.pdf) have developed an approach to Bayesian inference using monads in [Haskell](https://www.haskell.org/) (a general purpose functional programming language).
 
-The linking function ensures the value of `Eta` is appropriate for the observation distribution. The Step Function, `stepFun` is a function from `State` and `TimeIncrement` to `Rand[State]`, this has an associated `draw` method representing a random draw from the transition kernel of the Markov Process governing the state evolution. `x0` returns a `Rand[State]` monad, with a `draw` method, representing a random draw from the distribution of the initial state of the system. The likelihood function is used for the bootstrap particle filter and the Particle Marginal Metropolis Hastings algorithm (PMMH, see Section~\ref{sec:pmmh}), and returns the log-likelihood of an observation given a value of the state.
+The linking function ensures the value of `Eta` is appropriate for the observation distribution. The Step Function, `stepFun` is a function from `State` and `TimeIncrement` to `Rand[State]`, this has an associated `draw` method representing a random draw from the transition kernel of the Markov Process governing the state evolution. `x0` returns a `Rand[State]` monad, with a `draw` method, representing a random draw from the distribution of the initial state of the system. The likelihood function is used for the bootstrap particle filter and the Particle Marginal Metropolis Hastings algorithm (PMMH), and returns the log-likelihood of an observation given a value of the state.
 
 In order to compose models, define an associative binary operation called `op` which combines two models at a time. `op` accepts two unparameterised models (parameterisation is described in the next section), `mod1` and `mod2` and returns a third model representing the sum of the two models. The function `op` has the following method signature `def op(mod1: Parameters => Model, mod2: Parameters => Model): Parameters => Model`.
 
-Firstly, consider combining the state space of two models: A binary tree is used in order to represent the state space of a model, this is depicted in the following figure. For a single model, the state space is called a \lstinline[language=scala]{LeafState}. In order to represent the state of two models, the state of each model is combined into a \lstinline{BranchState} with the left and right branch corresponding to the \lstinline{LeafState} of each model. The binary tree is defined in Scala as:
+Firstly, consider combining the state space of two models: A binary tree is used in order to represent the state space of a model, this is depicted in the following figure. For a single model, the state space is called a `LeafState`. In order to represent the state of two models, the state of each model is combined into a `BranchState` with the left and right branch corresponding to the `LeafState` of each model. The binary tree is defined in Scala as:
 
 ```scala
 sealed trait State
