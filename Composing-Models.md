@@ -23,7 +23,7 @@ case class BranchState(left: State, right: State) extends State
 
 Since the \lstinline{LeafState} and \lstinline{BranchState} both extend the \lstinline{State}, when a function accepts a parameter of type \lstinline{State} it can be either a \lstinline{LeafState} or a \lstinline{BranchState}. Pattern matching is used in order to decompose the state trees and perform functions on the correct values contained in the leaf nodes.
 
-![State Space](https://www.github.com/jonnylaw/ComposableStateSpaceModels/Figures/StateSpace.png)
+![State Space](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/StateSpace.png)
 
 Now, consider advancing the state space of a combined model, by drawing from the transition kernel using `stepFun.draw`. Each model in the combined model has a corresponding `LeafState` and step function, each step function must act on the corresponding state. To advance the state of a composed model of two, we act on the left-hand (right-hand) model's state space with the left-hand (right-hand) model's step function.
 
@@ -166,4 +166,4 @@ def observation = x => p match {
 
 The figure below shows a simulation from the seasonal Poisson model.
 
-![Seasonal Poisson](https://github.com/jonnylaw/ComposableStateSpaceModels/Figures/SeasonalPoisson.png)
+![Seasonal Poisson](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/SeasonalPoisson.png)
