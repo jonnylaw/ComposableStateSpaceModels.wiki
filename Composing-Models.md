@@ -21,7 +21,7 @@ case class LeafState(x: Vector[Double]) extends State
 case class BranchState(left: State, right: State) extends State
 ```
 
-Since the \lstinline{LeafState} and \lstinline{BranchState} both extend the \lstinline{State}, when a function accepts a parameter of type \lstinline{State} it can be either a \lstinline{LeafState} or a \lstinline{BranchState}. Pattern matching is used in order to decompose the state trees and perform functions on the correct values contained in the leaf nodes.
+Since the `LeafState` and `BranchState` both extend the `State`, when a function accepts a parameter of type `State` it can be either a `LeafState` or a `BranchState`. Pattern matching is used in order to decompose the state trees and perform functions on the correct values contained in the leaf nodes.
 
 ![State Space](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/StateSpace.png)
 
@@ -119,14 +119,14 @@ val parameterisedModel: Model = combinedModel(combinedParams)
 
 Now, consider how the `op` composes these two models, starting with the state space. When composing two models, the parameters supplied should be a `BranchParameter`. Decompose the parameters supplied to the model using pattern matching and define the initial state as a `BranchState` with the Poisson model state on the left and the seasonal model state on the right:
 
-\begin{lstlisting}
+```scala
 val x0 = p match {
     case BranchParameter(leftParam, rightParam) => 
        for {
           l <- mod1(lp).x0
           r <- mod2(rp).x0
         } yield l |+| r
-\end{lstlisting}
+```
 
 Here `|+|` represents the combine operation for the state space.
 
