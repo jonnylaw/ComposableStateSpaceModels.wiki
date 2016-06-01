@@ -4,7 +4,7 @@ In order to estimate the parameters of a Partially Observed Markov Process (POMP
 
 ## A Metropolis Hastings Algorithm
 
-MCMC iterations are generated sequentially, and depend on the previous iteration. Assume the observation distribution is Gaussian, and the measurement noise and mean of the observation distribution is unknown. A general [Metropolis-Hastings](https://en.wikipedia.org/wiki/Metropolis%E2%80%93Hastings_algorithm) algorithm to recover the parameter posterior is presented in illustrative purposes:
+As an introduction, consider a simple model without latent variables, the observation distribution is Gaussian, and the measurement noise and mean of the observation distribution is unknown. A general [Metropolis-Hastings](https://en.wikipedia.org/wiki/Metropolis%E2%80%93Hastings_algorithm) algorithm to recover the parameter posterior is presented below:
 
 * Represent the parameters as a case class:
 
@@ -86,7 +86,7 @@ Common diagnostics are plotted below, including trace-plots, empirical distribut
 
 In order to calculate the full-posterior of a latent variable model, we must approximate the marginal-likelihood with an unbiased estimate. It turns out an unbiased estimate of the marginal-likelihood can be obtained from the [[bootstrap particle filter|Filtering-Online]].
 
-## The PMMH Algorithm as a Stream
+## MCMC as a Stream
 
 ## PMMH Diagnostics
 
