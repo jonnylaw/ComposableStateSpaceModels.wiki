@@ -61,31 +61,28 @@ The filtered state space, along with confidence intervals, note the state space 
 
 ## Recovering the Parameters of Simulated LGCP Data using PMMH
 
-Now, we can give an example of the PMMH algorithm, using the simulated LGCP data.
+Now, we present an example of the PMMH algorithm, using the simulated LGCP data. The PMMH iterations are a [[Stream|Streaming-MCMC]].
 
 ```scala
-  import scala.concurrent.ExecutionContext.Implicits.global
-  implicit val system = ActorSystem("SimBernoulliParameters")
+  implicit val system = ActorSystem("GetLgcpParams")
   implicit val materializer = ActorMaterializer()
 
-  val data = scala.io.Source.fromFile("lgcpsims.csv").getLines.
-    map(a => a.split(",")).
-    map(rs => Data(rs.head.toDouble, rs(1).toDouble, None, None, None)).
-    toVector
-
-  val params = LeafParameter(
-    GaussianParameter(0.0, 1.0),
-    None,
-    BrownianParameter(0.0, 1.0))
-
-  val mod = LogGaussianCox(stepBrownian)
-
-  val mll = pfLGCPmll(data.sortBy(_.t), mod, 2)(200)
+  val mll = pfLGCPmll(sims, mod, 2)(200)
 
   val iterations = 10000
 
-    // the PMMH algorithm is defined as an Akka stream,
+  // the PMMH algorithm is defined as an Akka stream,
   // this means we can write the iterations to a file as they are generated
   // therefore we use constant time memory even for large MCMC runs
-  val iters = ParticleMetropolis(mll, gaussianPerturb(0.1, 0.05)).iters(params)
+  val iters = ParticleMetropolis(mll, params, Parameters.perturb(0.1)).iters
+
+  iters.
+    via(monitorStream(1000, 1)).
+    runWith(Sink.ignore)
+
+  iters.
+    map(s => s.params).
+    take(iterations).
+    map( p => ByteString(s"$p\n")).
+    runWith(FileIO.toFile(new File("LgcpMCMC.csv")))
 ```
