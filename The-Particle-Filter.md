@@ -89,3 +89,44 @@ val initState = Vector(PfState(t0, None, particleCloud, State.zero, IndexedSeq[C
 observations.
   fold(initState)((d, y) => filterStep(y, d, mod, 200))
 ```
+
+## Example: Filtering a Single Model
+
+Here we present an example of filtering a model with a Bernoulli observation model. First we simulate a Bernoulli model with an Ornstein-Uhlenbeck state space.
+
+```scala
+import model.{LeafParameter, GaussianParameter, OrnsteinParameter}
+import model.SimData._
+import model.POMP.BinomialModel
+import model.StateSpace._
+
+val p = LeafParameter(
+  GaussianParameter(6.0, 1.0),
+  None,
+  OrnsteinParameter(theta = 6.0, alpha = 0.05, sigma = 1.0))
+val mod = BernoulliModel(stepOrnstein)
+
+val times = (1 to 100).map(_.toDouble).toList
+val sims = simData(times, mod(params))
+```
+
+The figure below shows a simulation from the Bernoulli model, the state space of the Ornstein-Uhlenbeck process can vary on the entire real line, the parameter space of the Bernoulli model is [0,1] as the parameter, p, is a probability. The logistic function is used to transform the state space to the appropriate parameter space, we can see eta (the Bernoulli parameter) in red on the graph below.
+
+![Bernoulli Sims](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/BernoulliSims.png)
+
+Now we can use a particle filter to estimate the state space, the function `bootstrapPf` also returns the 99% [credible intervals](https://en.wikipedia.org/wiki/Credible_interval).
+
+```scala
+  val data = // bernoulli data
+
+  val p = LeafParameter(
+    GaussianParameter(6.0, 1.0),
+    None,
+    OrnsteinParameter(theta = 6.0, alpha = 0.05, sigma = 1.0))
+
+  val mod = BernoulliModel(stepOrnstein)
+
+  val filtered = bootstrapPf(1000, data, mod)(p)
+```
+
+![Bernoulli Filtered](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/BernoulliFiltered.png)
