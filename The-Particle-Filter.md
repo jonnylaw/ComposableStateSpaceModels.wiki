@@ -1,0 +1,91 @@
+The particle filter is a highly flexible filter, used to perform Bayesian inference for non-linear and non-Gaussian state space models. It works by simulating many realisations of the state space in a particle cloud and determining which are the closest fit to observed data by calculating the observation likelihood. This type of simulation can be slow. The [Kalman Filter](https://en.wikipedia.org/wiki/Kalman_filter) is an exact solution for calculating the latent state for Gaussian, Dynamic Linear Models. The Kalman Filter is very efficient and accurate as it doesn't require simulation, but the class of models we consider can't be solved analytically in closed form. Other filters, such as the Extended and Unscented Kalman Filter have been developed, which apply to non-linear state space models. 
+
+In our application, it is natural to use a particle filter. The particle filter can operate with observations arriving irregularly, it can handle non-Gaussian observation models and non-linear transformations.
+
+## Bootstrap Particle Filter
+
+First consider a simple model with a one-dimensional state-space and a Poisson observation model. The algorithm for the bootstrap particle filter is presented below. Note that in the package all of this is already implemented in a more sophisticated way, this is merely presented here for illustrative purposes.
+
+* The parameters of the model can be written as a case class, `m0` and `c0` represent the parameters of the initial distribution of the state, represented by a draw from a Gaussian distribution. `mu` and `sigma` are the parameters of the Markov transition kernel, which is generalised brownian motion
+
+```scala
+case class Parameters(m0: Double, c0: Double, mu: Double, sigma: Double)
+```
+
+* Initialise a particle cloud of size `n` using the initial parameters
+
+```scala
+import breeze.stats.distributions.Gaussian
+
+val p = Parameters(0.1, 3.0, 0.1, 1.0)
+val particles = Vector.fill(n)(Gaussian(p.m0, p.c0))
+```
+
+* Advance the state space (`particles`) to the time of the next observation according to the Markov transition kernel
+
+```scala
+def transition(p: Parameters, dt: TimeInterval): State => State = {
+    x => Gaussian(x + m0*dt, math.sqrt(p.sigma * p.sigma * dt)).draw
+}
+
+val advanced = particles map (transition(p, dt))
+```
+
+`State` and `TimeInterval` are type aliases for `Double`
+
+* Calculate the likelihood weights of each particle given the observation
+
+```scala
+import breeze.stats.distributions.Poisson
+
+def likelihood(y: Observation): State => LogLikelihood = x => {
+  Poisson(exp(x)).logProbabilityOf(y)
+}
+
+val weights = advanced map likelihood(y)
+```
+
+`LogLikelihood` is an alias for Double
+
+* Resample the states according to the likelihood weights, using the `Multinomial` distribution from Breeze
+
+```scala
+import breeze.stats.distributions.Multinomial
+
+def resample(x: Vector[State], w: Vector[LogLikelihood]): Vector[State] = {
+  val xInd = Multinomial(DenseVector(w.toArray)).sample(x.length).toVector
+  xInd map ( x(_) )
+}
+
+val resampledState = resample(advanced, weights)
+```
+
+* Repeat the process for all of the observed data, collecting the resampled particles at each time point. The particles can be used to calculate summary statistics, such as the mean and credible intervals by selecting the appropriate order statistics from the empirical distributions.
+
+* The marginal likelihood of the path given the observed data and parameters can be calculated by calculating the product of the average of the weights at each time point. This marginal likelihood is used in the [[Particle Marginal Metroplis Hastings|Streaming-MCMC]] algorithm, which can be used to calculate the full joint posterior p(x, t | y).
+
+## Filtering a Stream of Data
+
+In order to filter information arriving in real-time, given we have access to the marginal posterior distribution of the parameters given the data so far, we simply apply the particle filter to each new observation arriving. However, the particle filter relies on the previous value of the particle cloud and the time difference between each observation since our models allow the possibility of irregularly observed data.
+
+This means we need to store state in the stream, let's first consider how to construct a stream of simulated data. We can use `Source.unfold` from [Akka streaming](https://akka.io) which allows us to construct infinite streams, as long as the function returns a `Some`. The function starts with a zero value, then passes the first value of the tuple inside the `Some` back into the function. In this way we can easily construct Markov chains as streams.
+
+```scala
+val mod: Model = // a parameterised model
+val dt = 0.1 // the time step for the simulation
+val d0 = simStep(mod.x0.draw, 0.0, dt, mod)
+
+val sims = Source.unfold(d0)(x => Some((simStep(x.sdeState, x.t + dt, dt, mod), x))) 
+```
+
+Now we can simulate values from any model as a stream. Now we must apply a particle filter to the stream, assuming we don't know the values of the latent variables, which of course we do because the data is simulated. In order to keep track of state, we can use a `fold`.
+
+```scala
+val n = 1000
+val t0 = 0.0
+val particleCloud = Vector.fill(n)(mod.x0.draw)
+val initState = Vector(PfState(t0, None, particleCloud, State.zero, IndexedSeq[CredibleInterval]()))
+
+observations.
+  fold(initState)((d, y) => filterStep(y, d, mod, 200))
+```
