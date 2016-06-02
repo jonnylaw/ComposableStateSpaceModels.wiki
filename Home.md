@@ -15,6 +15,6 @@ libraryDependencies += "com.github.jonnylaw" %% "composablestatespacemodels" % "
   - Adding a custom Model
   - Plotting
 * [[Simulating a model as a stream|]]
-* [[Filtering Data in a Stream|Filtering-Online]]
+* [[Filtering Data in a Stream|The-Particle-Filter]]
   - [[Filtering for the Log-Gaussian Cox-Process|The-Log-Gaussian-Cox-Process]]
 * [[Streaming MCMC|Streaming-MCMC]]
