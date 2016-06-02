@@ -84,9 +84,72 @@ Common diagnostics are plotted below, including trace-plots, empirical distribut
 
 ## The PMMH Algorithm
 
-In order to calculate the full-posterior of a latent variable model, we must approximate the marginal-likelihood with an unbiased estimate. It turns out an unbiased estimate of the marginal-likelihood can be obtained from the [[bootstrap particle filter|Filtering-Online]].
+In order to calculate the full-posterior of a latent variable model, we must approximate the marginal-likelihood with an unbiased estimate. It turns out an unbiased estimate of the marginal-likelihood can be obtained from the [[bootstrap particle filter|The-Particle-Filter]].
 
 ## MCMC as a Stream
+
+By default, the iterations from the PMMH algorithm are an Akka stream. Since the parameters are a stream, we can perform streaming operations on parameters, such as thinning:
+
+```scala
+def thinParameters[A](thin: Int) = {
+    Flow[A].zip(Source(Stream.from(1))).
+      filter{ case (_, iteration) => iteration % thin == 0}.
+      map{ case (p, _) => p }
+  }
+```
+
+The stream of parameters is zipped to a stream of integers, `1 2 3 ...`, and then filtered, finally the integers are removed by a call to map. MCMC algorithms often take a little while to properly start exploring the posterior, these iterations can be discarded by calling `drop`.
+
+```scala
+def burnin[A](burn: Int) = {
+    Flow[A].drop(burn)
+  }
+```
+
+Sometimes a complex model with many free parameters can require a large amount of iterations from the PMMH algorithm to determine the parameter posterior. In this case, we would like a way to stream the iterations to a file in order to avoid running out of memory. With Akka streams, we can asynchronously write to a file using the 
+`fileIO` sink:
+
+```scala
+import java.io.File
+import akka.stream.scaladsl._
+import akka.util.ByteString
+
+params.
+  map{ p => ByteString(s"$p\n") }.
+  runWith(FileIO.toFile(new File("output.csv")))
+```
+
+A `toString` method in the `Parameters` class gives the CSV output. In order to determine the state space online using the parameter posterior, a suitable summary of the parameters must be provided for use the with [[particle filter|The-Particle-Filter]]. The mean of the parameters is a suitable value, however we can run multiple particle filters with different parameter values to take into account uncertainty of the parameter estimates. Then we can combine the results from the multiple particle filters, be weighting the particles using the pseudo-marginal likelihood from each particle filter.
+
+First, consider how to calculate the average of parameters from a file. Since the iterations of the PMMH algorithm are written to a file, we must read in and parse the parameters. Consider a simple linear model:
+
+```scala
+  val p = LeafParameter(GaussianParameter(3.0, 2.0), Some(1.0), BrownianParameter(0.1, 1.0))
+  val mod = LinearModel(stepBrownian)
+
+  val times = (0.0 to 50.0 by 0.5).toList
+  val sims = simData(times, mod(p))
+```
+
+Now we have simulated data from a linear model, with a Gaussian observation model, let's recover the parameters using Particle Marginal Metropolis Hastings:
+
+```scala
+val mll = pfMll(sims, mod)(500)
+ParticleMetropolis(mll, p, Parameters.perturb(1.0)).iters.
+  take(10000).
+  map( p => ByteString(s"$p\n")).
+  runWith(FileIO.toFile(new File("LinearMCMC.csv")))
+```
+
+Now we can read back in the file `LinearMCMC.csv`, parse, drop burnin terms and thin the stream before calculating the mean:
+
+```scala
+  val future = cleanParameterFlow(new File("LinearMCMC.csv"), burnin = 1000, thin = 2, totalIterations = 10000)
+  val p: Vector[Double] = Await.result(p.run, 1 second)
+  val params = Parameter(GaussianParameter(p.head, p(1)), Some(p(2)), BrownianParameter(p(3), p(4)))
+```
+
+`cleanParameterFlow` returns a future, since it could be reading an unbounded file. So we force it to return a result and parse the vector to the set of parameters required for the Linear Model.
 
 ## PMMH Diagnostics
 
@@ -107,7 +170,7 @@ Source(input).
   mapAsync(parallism = 4).
   map { case (particles, params) => 
 
-    ParticleMetropolis(mll(particles), gaussianPerturb(0.1, 0.1)).iters(params).
+    ParticleMetropolis(mll(particles), params, Parameters.perturb(0.1)).iters.
       zip(Source(Stream.from(1))).
       map{ case (x, i) => (i, x.params) }.
       take(iterations).
@@ -118,3 +181,5 @@ Source(input).
     system.shutdown()
   })
 ```
+
+A full suite of diagnostic tools can be found in the R package [coda](https://cran.r-project.org/web/packages/coda/index.html). Since the MCMC iterations are written to a csv, this can easily be imported using R and analysed using coda.  
