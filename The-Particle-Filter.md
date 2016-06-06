@@ -78,7 +78,7 @@ val d0 = simStep(mod.x0.draw, 0.0, dt, mod)
 val sims = Source.unfold(d0)(x => Some((simStep(x.sdeState, x.t + dt, dt, mod), x))) 
 ```
 
-Now we can simulate values from any model as a stream. Now we must apply a particle filter to the stream, assuming we don't know the values of the latent variables, which of course we do because the data is simulated. In order to keep track of state, we can use a `fold`.
+Now we can simulate values from any model as a stream. Now we must apply a particle filter to the stream, assuming we don't know the values of the latent variables, which of course we do because the data is simulated. In order to keep track of state, we can use a `scan`.
 
 ```scala
 val n = 1000
@@ -87,8 +87,10 @@ val particleCloud = Vector.fill(n)(mod.x0.draw)
 val initState = Vector(PfState(t0, None, particleCloud, State.zero, IndexedSeq[CredibleInterval]()))
 
 observations.
-  fold(initState)((d, y) => filterStep(y, d, mod, 200))
+  scan(initState)((d, y) => filterStep(y, d, mod, 200))
 ```
+
+`scan` accepts a zero value, `initState` and a function from a single observation, `y` and the previous state `d` to calculate the state given the current observation. Using `scan` in this way, outputs the value of the state as each observation is received.
 
 ## Example: Filtering a Single Model
 
