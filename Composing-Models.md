@@ -185,7 +185,7 @@ There are several methods associated with the `Filter`, the one we have chosen o
 
 The figure below shows the filtering distribution with associated 99% credible intervals, plotted alongside the actual rate of the Poisson process.
 
-![Seasonal Poisson](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/FilteredPoisson.pdf)
+![Seasonal Poisson Filtered](https://github.com/jonnylaw/ComposableStateSpaceModels/raw/master/Figures/FilteredPoisson.pdf)
 
 ### Determine the Parameters
 
@@ -216,4 +216,4 @@ This means, if the proposed likelihood at ![](http://mathurl.com/h4qkw2e.png) is
 
 Diagnostic plots of the parameters of the Brownian motion state space are below. The empirical distributions are plotted in the top left, trace plots of each parameter in the top right, autocorrelation in the bottom left and running mean plots in the bottom right. The empirical densities are focused around the actual parameters, the trace plots are indicative of a well mixing Markov chain with an appropriately selected covariance matrix for the proposal distribution. 
 
-![](https://github.com/jonnylaw/ComposableStateSpaceModels/blob/main/Figures/SeasonalPoissonParams.pdf)
+![Seasonal Poisson Parameters](https://github.com/jonnylaw/ComposableStateSpaceModels/blob/main/Figures/SeasonalPoissonParams.pdf)
